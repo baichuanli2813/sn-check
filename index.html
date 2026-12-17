@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b1018">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Sickw Check">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>Sickw Checker</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0b1018;
+      color: #e6edf3;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      padding: 20px;
+    }
+    .card {
+      max-width: 410px;
+      width: 100%;
+      background: #121a26;
+      border: 1px solid #243247;
+      border-radius: 16px;
+      padding: 26px 22px;
+      text-align: center;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+    .logo {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 14px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #0d9488, #0f766e);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 800;
+      color: #fff;
+    }
+    .spinner {
+      width: 30px;
+      height: 30px;
+      margin: 0 auto 14px;
+      border: 3px solid rgba(13, 148, 136, 0.22);
+      border-top-color: #14b8a6;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    h1 { font-size: 18px; margin: 0 0 8px; font-weight: 700; }
+    p { font-size: 13.5px; color: #8b9bb0; margin: 0 0 16px; line-height: 1.48; }
+    .btn {
+      display: flex;
+      width: 100%;
+      min-height: 46px;
+      align-items: center;
+      justify-content: center;
+      padding: 11px 18px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      background: #0d9488;
+      color: #fff;
+      border: 1px solid #14b8a6;
+      cursor: pointer;
+    }
+    .tip {
+      margin-top: 14px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: #172131;
+      border: 1px solid #243247;
+      font-size: 12.3px;
+      color: #c9d4e3;
+      text-align: left;
+      line-height: 1.45;
+      display: none;
+    }
+    .tip b { color: #5eead4; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">&#x2713;</div>
+    <div class="spinner" id="spin"></div>
+    <h1 id="title">Connecting to Sickw Checker...</h1>
+    <p id="status">Resolving live encrypted server tunnel.</p>
+    <a class="btn" id="openBtn" href="#" style="display:none;">Open Sickw Checker &rarr;</a>
+    <div class="tip" id="installTip">
+      <b>Save to Phone Home Screen first:</b><br>
+      &bull; <b>iPhone (Safari):</b> Tap <b>Share</b> (bottom bar) &rarr; <b>Add to Home Screen</b>.<br>
+      &bull; <b>Android (Chrome):</b> Tap <b>&#x22EE; Menu</b> &rarr; <b>Add to Home screen</b>.<br>
+      <span style="color:#8b9bb0; display:block; margin-top:4px;">Once saved, tapping the icon opens straight into the app automatically—even after PC restarts.</span>
+    </div>
+  </div>
+  <script>
+    (function() {
+      const GIST_ID = "2e451bae2a8d6afdc27252284da0923d";
+      const STORAGE_KEY = "sn_check_k_v1";
+      const SEEN_KEY = "sn_check_seen_v1";
+
+      function readCookieKey() {
+        const m = document.cookie.match(/(?:^|;\s*)sn_k=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : "";
+      }
+
+      function saveKey(k) {
+        try { localStorage.setItem(STORAGE_KEY, k); } catch (_) {}
+        try {
+          document.cookie = "sn_k=" + encodeURIComponent(k) + "; Max-Age=31536000; Path=/; Secure; SameSite=Lax";
+        } catch (_) {}
+      }
+
+      let rawHash = (window.location.hash || "").replace(/^#/, "").trim();
+      const qParams = new URLSearchParams(window.location.search);
+      const forceSetup = qParams.get("setup") === "1";
+      if (!rawHash) {
+        try { rawHash = localStorage.getItem(STORAGE_KEY) || ""; } catch (_) {}
+      }
+      if (!rawHash) rawHash = readCookieKey();
+      if (rawHash && rawHash.length >= 40) {
+        saveKey(rawHash);
+        if (!window.location.hash) {
+          try { history.replaceState(null, "", "#" + rawHash); } catch (_) {}
+        }
+      }
+
+      function b64uDec(s) {
+        const pad = "=".repeat((4 - (s.length % 4)) % 4);
+        const b64 = (s + pad).replace(/-/g, "+").replace(/_/g, "/");
+        const bin = atob(b64);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+
+      function concatBytes(a, b) {
+        const out = new Uint8Array(a.length + b.length);
+        out.set(a, 0);
+        out.set(b, a.length);
+        return out;
+      }
+
+      async function hmacSha256(keyBytes, msgBytes) {
+        const ck = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+        return new Uint8Array(await crypto.subtle.sign("HMAC", ck, msgBytes));
+      }
+
+      async function decryptBlob(keyStr, blob) {
+        const enc = new TextEncoder();
+        const key = b64uDec(keyStr);
+        const nonce = b64uDec(blob.n);
+        const ct = b64uDec(blob.c);
+        const tag = b64uDec(blob.t);
+        const kEnc = await hmacSha256(key, enc.encode("sn-check-enc-v1"));
+        const kMac = await hmacSha256(key, enc.encode("sn-check-mac-v1"));
+        const calcTag = await hmacSha256(kMac, concatBytes(nonce, ct));
+        if (calcTag.length !== tag.length) throw new Error("Tag length mismatch");
+        let diff = 0;
+        for (let i = 0; i < tag.length; i++) diff |= (calcTag[i] ^ tag[i]);
+        if (diff !== 0) throw new Error("Invalid access link key");
+
+        const ks = new Uint8Array(Math.ceil(ct.length / 32) * 32);
+        let ctr = 0;
+        for (let off = 0; off < ct.length; off += 32) {
+          const ctrBytes = new Uint8Array(4);
+          new DataView(ctrBytes.buffer).setUint32(0, ctr++, false);
+          const blk = await hmacSha256(kEnc, concatBytes(nonce, ctrBytes));
+          ks.set(blk, off);
+        }
+        const pt = new Uint8Array(ct.length);
+        for (let i = 0; i < ct.length; i++) pt[i] = ct[i] ^ ks[i];
+        return JSON.parse(new TextDecoder().decode(pt));
+      }
+
+      async function fetchEncryptedBlob() {
+        try {
+          const r = await fetch("https://api.github.com/gists/" + GIST_ID + "?_t=" + Date.now(), {
+            cache: "no-store",
+            headers: { "Accept": "application/vnd.github+json" }
+          });
+          if (r.ok) {
+            const j = await r.json();
+            if (j && j.files && j.files["tunnel.json"] && j.files["tunnel.json"].content) {
+              return JSON.parse(j.files["tunnel.json"].content);
+            }
+          }
+        } catch (_) {}
+        const r2 = await fetch("https://gist.githubusercontent.com/baichuanli2813/" + GIST_ID + "/raw/tunnel.json?_t=" + Date.now(), {
+          cache: "no-store"
+        });
+        if (!r2.ok) throw new Error("Could not fetch tunnel pointer (" + r2.status + ")");
+        return await r2.json();
+      }
+
+      function probeImage(probeUrl, timeoutMs) {
+        return new Promise((resolve) => {
+          let done = false;
+          const t = setTimeout(() => { if (!done) { done = true; resolve(false); } }, timeoutMs);
+          const img = new Image();
+          img.onload = () => { if (!done) { done = true; clearTimeout(t); resolve(true); } };
+          img.onerror = () => { if (!done) { done = true; clearTimeout(t); resolve(false); } };
+          img.src = probeUrl;
+        });
+      }
+
+      async function resolveAndConnect() {
+        const titleEl = document.getElementById("title");
+        const statusEl = document.getElementById("status");
+        const spinEl = document.getElementById("spin");
+        const btnEl = document.getElementById("openBtn");
+        const tipEl = document.getElementById("installTip");
+
+        if (!rawHash || rawHash.length < 40) {
+          spinEl.style.display = "none";
+          titleEl.textContent = "Scan QR Code from Pandota PC";
+          statusEl.textContent = "Open Sickw Checker on the main PC and click the Phone QR button once to pair this browser.";
+          return;
+        }
+
+        try {
+          const blob = await fetchEncryptedBlob();
+          const data = await decryptBlob(rawHash, blob);
+          const targetUrl = String(data.url || "").trim();
+          if (!targetUrl) throw new Error("Empty tunnel URL");
+
+          const u = new URL(targetUrl);
+          const kParam = u.searchParams.get("k") || "";
+          const probeUrl = u.origin + "/icon-192.png?k=" + encodeURIComponent(kParam) + "&_t=" + Date.now();
+          const alive = await probeImage(probeUrl, 4500);
+
+          if (!alive) {
+            titleEl.textContent = "Waiting for Main PC Tunnel...";
+            statusEl.textContent = "If the Birmingham PC just restarted, the new link goes live automatically in ~1-2 minutes. Retrying in 4s...";
+            btnEl.href = targetUrl;
+            btnEl.style.display = "flex";
+            setTimeout(resolveAndConnect, 4000);
+            return;
+          }
+
+          const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+          let alreadySeen = false;
+          try { alreadySeen = localStorage.getItem(SEEN_KEY) === "1"; } catch (_) {}
+
+          btnEl.href = targetUrl;
+          btnEl.onclick = function() {
+            try { localStorage.setItem(SEEN_KEY, "1"); } catch (_) {}
+          };
+
+          if (!forceSetup && (isStandalone || alreadySeen)) {
+            window.location.replace(targetUrl);
+            return;
+          }
+
+          // First visit on phone browser: hold address bar so user can Bookmark / Add to Home Screen cleanly!
+          spinEl.style.display = "none";
+          titleEl.textContent = "Sickw Checker Ready";
+          statusEl.textContent = "Live server verified online.";
+          btnEl.style.display = "flex";
+          tipEl.style.display = "block";
+        } catch (err) {
+          spinEl.style.display = "none";
+          titleEl.textContent = "Connection Error";
+          statusEl.textContent = String(err && err.message ? err.message : err);
+        }
+      }
+
+      resolveAndConnect();
+    })();
+  </script>
+</body>
+</html>
