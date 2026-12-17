@@ -249,6 +249,7 @@
             return;
           }
 
+          const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
           const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
           let alreadySeen = false;
           try { alreadySeen = localStorage.getItem(SEEN_KEY) === "1"; } catch (_) {}
@@ -258,7 +259,7 @@
             try { localStorage.setItem(SEEN_KEY, "1"); } catch (_) {}
           };
 
-          if (!forceSetup && (isStandalone || alreadySeen)) {
+          if (!forceSetup && (!isMobile || isStandalone || alreadySeen)) {
             window.location.replace(targetUrl);
             return;
           }
